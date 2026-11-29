@@ -1,0 +1,169 @@
+{
+ "dead_zone": {
+  "walkable_cells": 6949,
+  "dead_cells": 375,
+  "dead_pct": 5.4,
+  "dead_rssi_pct": 0.13,
+  "dead_snr_pct": 5.27,
+  "zones": [
+   {
+    "x": 0,
+    "y": 12
+   },
+   {
+    "x": 4,
+    "y": 12
+   },
+   {
+    "x": 4,
+    "y": 28
+   },
+   {
+    "x": 8,
+    "y": 28
+   },
+   {
+    "x": 0,
+    "y": 56
+   },
+   {
+    "x": 4,
+    "y": 56
+   },
+   {
+    "x": 0,
+    "y": 72
+   },
+   {
+    "x": 4,
+    "y": 72
+   },
+   {
+    "x": 8,
+    "y": 72
+   },
+   {
+    "x": 44,
+    "y": 72
+   },
+   {
+    "x": 48,
+    "y": 72
+   },
+   {
+    "x": 0,
+    "y": 76
+   },
+   {
+    "x": 4,
+    "y": 76
+   },
+   {
+    "x": 8,
+    "y": 76
+   },
+   {
+    "x": 44,
+    "y": 76
+   },
+   {
+    "x": 48,
+    "y": 76
+   },
+   {
+    "x": 0,
+    "y": 80
+   },
+   {
+    "x": 4,
+    "y": 80
+   },
+   {
+    "x": 8,
+    "y": 80
+   },
+   {
+    "x": 44,
+    "y": 80
+   }
+  ]
+ },
+ "roams_per_path": {
+  "n_paths": 101,
+  "mean": 21.46,
+  "p50": 20,
+  "p90": 30,
+  "max": 37
+ },
+ "gap_per_roam_ms": {
+  "mean": 996.7,
+  "p50": 860.0,
+  "p90": 1400.0,
+  "max": 5140.0
+ },
+ "ext_by_cause": {
+  "threshold": {
+   "pre_ms": 6.5,
+   "post_ms": 91.5,
+   "n": 400
+  },
+  "quality": {
+   "pre_ms": 149.4,
+   "post_ms": 72.0,
+   "n": 1552
+  },
+  "forced": {
+   "pre_ms": 556.2,
+   "post_ms": 170.3,
+   "n": 215
+  }
+ },
+ "cross_seed_validation": {
+  "n": 2254,
+  "mae_ms": 218.4,
+  "p90_err_ms": 459.5
+ },
+ "baseline_summary": {
+  "loss_pct": 16.713,
+  "ext_by_cause": {
+   "threshold": {
+    "pre_ms": 6.5,
+    "post_ms": 91.5,
+    "n": 400
+   },
+   "quality": {
+    "pre_ms": 149.4,
+    "post_ms": 72.0,
+    "n": 1552
+   },
+   "forced": {
+    "pre_ms": 556.2,
+    "post_ms": 170.3,
+    "n": 215
+   }
+  },
+  "validation_clean": {
+   "n": 2167,
+   "mae_ms": 244.2,
+   "pred_mean_ms": 753.0,
+   "meas_mean_ms": 996.7
+  },
+  "n_roams": 2167,
+  "roams_per_min": 4.334,
+  "pingpong": 105,
+  "gaps60": 10918,
+  "gap_time_s": 3570.68,
+  "max_gap_ms": 5140.0,
+  "per_path_roams": [
+   1,
+   2166
+  ],
+  "validation": {
+   "n": 2167,
+   "mae_ms": 244.2,
+   "pred_mean_ms": 753.0,
+   "meas_mean_ms": 996.7
+  }
+ },
+ "second_seed_loss": 17.505
+}

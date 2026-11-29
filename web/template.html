@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>仓库无线网漫游模拟</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+         background: #1e2126; color: #dde1e6; font-size: 13px; }
+  header { padding: 10px 16px; background: #16181c; display: flex; align-items: center; gap: 16px; }
+  header h1 { font-size: 16px; font-weight: 600; }
+  .tabs button { background: none; border: 1px solid #3a3f47; color: #aab1ba; padding: 5px 14px;
+                 border-radius: 4px; cursor: pointer; margin-right: 6px; }
+  .tabs button.active { background: #2d6cdf; border-color: #2d6cdf; color: #fff; }
+  .view { display: none; padding: 12px 16px; }
+  .view.active { display: block; }
+  .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .toolbar select, .toolbar button { background: #2a2e35; color: #dde1e6; border: 1px solid #3a3f47;
+                                     padding: 4px 10px; border-radius: 4px; cursor: pointer; }
+  .toolbar label { color: #8b939d; }
+  .toolbar input[type=range] { width: 260px; }
+  #replayWrap { display: flex; gap: 12px; }
+  #floor { background: #101216; border: 1px solid #3a3f47; border-radius: 6px; cursor: crosshair; }
+  #side { width: 350px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: #16181c; border: 1px solid #2c3138; border-radius: 6px; padding: 10px 12px; }
+  .card h3 { font-size: 12px; color: #8b939d; font-weight: 600; margin-bottom: 6px; }
+  #termInfo td { padding: 2px 8px 2px 0; }
+  #termInfo td:first-child { color: #8b939d; }
+  #feed { height: 240px; overflow-y: auto; font-size: 12px; }
+  #feed div { padding: 3px 4px; border-bottom: 1px solid #23262c; cursor: pointer; }
+  #feed div:hover { background: #23262c; }
+  .tag { display: inline-block; padding: 0 5px; border-radius: 3px; font-size: 11px; margin-right: 4px; }
+  .tag.threshold { background: #2d6cdf; } .tag.quality { background: #b9770e; }
+  .tag.forced { background: #c0392b; }
+  .statgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stat { background: #16181c; border: 1px solid #2c3138; border-radius: 6px; padding: 10px 12px; }
+  .stat .v { font-size: 22px; font-weight: 700; color: #5ea1ff; }
+  .stat .k { color: #8b939d; font-size: 12px; margin-top: 2px; }
+  h2.sec { font-size: 15px; margin: 18px 0 8px; color: #5ea1ff; }
+  table.data { border-collapse: collapse; margin: 8px 0; }
+  table.data th, table.data td { border: 1px solid #2c3138; padding: 4px 10px; text-align: center; }
+  table.data th { background: #16181c; color: #8b939d; }
+  .note { color: #8b939d; font-size: 12px; line-height: 1.7; max-width: 900px; }
+  .concl { background: #16181c; border-left: 3px solid #2d6cdf; padding: 10px 14px; margin: 10px 0;
+           line-height: 1.8; max-width: 900px; }
+  canvas.chart { background: #101216; border: 1px solid #2c3138; border-radius: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>仓库无线网漫游模拟</h1>
+  <div class="tabs">
+    <button id="tabReplay" class="active" onclick="showView('replay')">推演回放</button>
+    <button id="tabExp" onclick="showView('exp')">实验结果</button>
+  </div>
+</header>
+
+<div id="viewReplay" class="view active">
+  <div class="toolbar">
+    <select id="scenario"></select>
+    <button id="btnPlay">暂停</button>
+    <select id="speed"><option>1</option><option>2</option><option selected>4</option><option>8</option></select>
+    <input type="range" id="scrub" min="0" max="1000" value="0">
+    <span id="clock">0.0s</span>
+    <label><input type="checkbox" id="showDead" checked> 死角</label>
+    <label><input type="checkbox" id="showLinks"> 关联线</label>
+    <span id="replayStats" class="note"></span>
+  </div>
+  <div id="replayWrap">
+    <canvas id="floor" width="960" height="660"></canvas>
+    <div id="side">
+      <div class="card"><h3>终端详情(点击平面图上的人选中)</h3>
+        <table id="termInfo"><tr><td>未选中</td><td></td></tr></table>
+      </div>
+      <div class="card"><h3>语音质量 (1s 滚动丢包率)</h3>
+        <canvas id="vq" width="326" height="130"></canvas>
+      </div>
+      <div class="card" style="flex:1"><h3>切换事件</h3><div id="feed"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="viewExp" class="view">
+  <div id="conclusion"></div>
+  <h2 class="sec">Q1 · 基线推演: 每条拣货路径切换次数 / 断续 / 死角</h2>
+  <div id="q1" class="statgrid"></div>
+  <h2 class="sec">Q2 · 认证方式 × 总部服务器时延 → 语音丢包</h2>
+  <canvas id="q2chart" class="chart" width="700" height="300"></canvas>
+  <div id="q2table"></div>
+  <h2 class="sec">Q3 · 切换门限 × 扫描间隔 (丢包率%, 括号=乒乓次数)</h2>
+  <div id="q3" style="display:flex;gap:24px;flex-wrap:wrap"></div>
+  <h2 class="sec">Q4 · 只看控制器日志的断续归因 (混合终端群)</h2>
+  <div id="q4"></div>
+</div>
+
+<script>
+/*__DATA__*/
+
+const $ = id => document.getElementById(id);
+const CAUSE_CN = {threshold: '门限触发', quality: '质量恶化', forced: '弱信号强切'};
+const ST_CN = ['已关联', '扫描中', '切换中'];
+const CH_COLOR = {1: '#e74c3c', 6: '#27ae60', 11: '#2980b9'};
+const M = DATA.meta;
+
+function showView(v) {
+  $('viewReplay').classList.toggle('active', v === 'replay');
+  $('viewExp').classList.toggle('active', v === 'exp');
+  $('tabReplay').classList.toggle('active', v === 'replay');
+  $('tabExp').classList.toggle('active', v === 'exp');
+}
+
+// ================= 回放 =================
+const R = { idx: 0, t: 0, playing: true, speed: 4, sel: -1, feedPtr: 0 };
+const floor = $('floor'), fctx = floor.getContext('2d');
+const SC = floor.width / M.W, SCY = floor.height / M.H;
+const sc = Math.min(SC, SCY), OX = 0, OY = 0;
+
+DATA.replays.forEach((r, i) => {
+  const o = document.createElement('option');
+  o.value = i; o.textContent = r.name;
+  $('scenario').appendChild(o);
+});
+$('scenario').onchange = e => { R.idx = +e.target.value; R.t = 0; R.sel = -1; R.feedPtr = 0; $('feed').innerHTML=''; updateStats(); };
+$('btnPlay').onclick = () => { R.playing = !R.playing; $('btnPlay').textContent = R.playing ? '暂停' : '播放'; };
+$('speed').onchange = e => R.speed = +e.target.value;
+$('scrub').oninput = e => { const rp = replay(); R.t = e.target.value / 1000 * dur(); rebuildFeed(); };
+$('showDead').onchange = () => {};
+$('showLinks').onchange = () => {};
+
+function replay() { return DATA.replays[R.idx]; }
+function dur() { return replay().frames.nf * replay().frames.dt; }
+function frameIdx() { const rp = replay(); return Math.min(rp.frames.nf - 1, Math.floor(R.t / rp.frames.dt)); }
+
+function updateStats() {
+  const rp = replay(), s = rp.summary;
+  $('replayStats').textContent =
+    `丢包 ${s.loss_pct}% · 切换 ${s.n_roams} 次 · ≥60ms断续 ${s.gaps60} 次 · 断续总长 ${s.gap_time_s}s · 乒乓 ${s.pingpong} 次`;
+}
+updateStats();
+
+function drawFloor() {
+  const rp = replay(), f = frameIdx(), N = rp.frames.n;
+  fctx.fillStyle = '#101216'; fctx.fillRect(0, 0, floor.width, floor.height);
+  // 死角
+  if ($('showDead').checked) {
+    fctx.fillStyle = 'rgba(231,76,60,0.13)';
+    const dz = M.dead;
+    for (let j = 0; j < dz.length; j++)
+      for (let i = 0; i < dz[j].length; i++)
+        if (dz[j][i]) fctx.fillRect(i * 2 * sc, j * 2 * sc, 2 * sc, 2 * sc);
+  }
+  // 货架
+  fctx.fillStyle = '#3d3428'; fctx.strokeStyle = '#5a4f3a';
+  for (const [x, y, w, h] of M.racks) {
+    fctx.fillRect(x * sc, y * sc, w * sc, h * sc);
+    fctx.strokeRect(x * sc, y * sc, w * sc, h * sc);
+  }
+  // AP
+  for (const [id, x, y, ch] of M.aps) {
+    fctx.fillStyle = CH_COLOR[ch];
+    fctx.beginPath();
+    fctx.moveTo(x * sc, y * sc - 5); fctx.lineTo(x * sc - 5, y * sc + 4); fctx.lineTo(x * sc + 5, y * sc + 4);
+    fctx.closePath(); fctx.fill();
+  }
+  const X = rp.frames.x, Y = rp.frames.y, AP = rp.frames.ap, ST = rp.frames.st, Q = rp.quality;
+  const base = f * N;
+  // 关联线
+  if ($('showLinks').checked || R.sel >= 0) {
+    fctx.lineWidth = 1;
+    for (let i = 0; i < N; i++) {
+      if (!$('showLinks').checked && i !== R.sel) continue;
+      const ap = M.aps[AP[base + i]];
+      fctx.strokeStyle = i === R.sel ? 'rgba(255,255,255,0.8)' : 'rgba(120,130,140,0.18)';
+      fctx.beginPath(); fctx.moveTo(X[base + i] / 10 * sc, Y[base + i] / 10 * sc);
+      fctx.lineTo(ap[1] * sc, ap[2] * sc); fctx.stroke();
+    }
+  }
+  // 终端
+  for (let i = 0; i < N; i++) {
+    const st = ST[base + i], q = Q[i][f];
+    const cx = X[base + i] / 10 * sc, cy = Y[base + i] / 10 * sc;
+    fctx.fillStyle = st === 2 ? '#e74c3c' : st === 1 ? '#f1c40f' : '#2ecc71';
+    fctx.beginPath(); fctx.arc(cx, cy, 3.2, 0, 7); fctx.fill();
+    if (q >= 30) { fctx.strokeStyle = '#e74c3c'; fctx.lineWidth = 1.5;
+      fctx.beginPath(); fctx.arc(cx, cy, 5.5, 0, 7); fctx.stroke(); }
+    if (i === R.sel) { fctx.strokeStyle = '#fff'; fctx.lineWidth = 2;
+      fctx.beginPath(); fctx.arc(cx, cy, 7, 0, 7); fctx.stroke(); }
+  }
+}
+
+floor.onclick = e => {
+  const r = floor.getBoundingClientRect();
+  const mx = (e.clientX - r.left) / sc * 10, my = (e.clientY - r.top) / sc * 10;
+  const rp = replay(), f = frameIdx(), N = rp.frames.n, base = f * N;
+  let best = -1, bd = 1e9;
+  for (let i = 0; i < N; i++) {
+    const d = (rp.frames.x[base + i] - mx) ** 2 + (rp.frames.y[base + i] - my) ** 2;
+    if (d < bd) { bd = d; best = i; }
+  }
+  R.sel = best;
+};
+
+function drawVQ() {
+  const c = $('vq'), ctx = c.getContext('2d'), rp = replay();
+  ctx.fillStyle = '#101216'; ctx.fillRect(0, 0, c.width, c.height);
+  const nf = rp.frames.nf, dt = rp.frames.dt;
+  const draw = (arr, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.beginPath();
+    for (let i = 0; i < nf; i++) {
+      const x = i / nf * c.width, y = c.height - 4 - arr[i] / 100 * (c.height - 12);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+  };
+  draw(rp.fleet, '#7f8c9b');
+  if (R.sel >= 0) draw(rp.quality[R.sel], '#f39c12');
+  // 选中终端的断续标记
+  if (R.sel >= 0) {
+    ctx.strokeStyle = '#e74c3c';
+    for (const [tid, t, dms] of rp.gaps) if (tid === R.sel) {
+      const x = t / (nf * dt) * c.width;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 8); ctx.stroke();
+    }
+  }
+  const px = R.t / (nf * dt) * c.width;
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, c.height); ctx.stroke();
+  ctx.fillStyle = '#8b939d'; ctx.font = '10px sans-serif';
+  ctx.fillText('灰=全场平均  橙=选中终端  红杠=断续', 6, c.height - 2);
+}
+
+function updateInfo() {
+  const rp = replay(), f = frameIdx(), N = rp.frames.n, base = f * N;
+  if (R.sel < 0) { $('termInfo').innerHTML = '<tr><td>未选中</td><td></td></tr>'; return; }
+  const i = R.sel, ap = M.aps[rp.frames.ap[base + i]];
+  const roams = rp.events.filter(e => e.term === i && e.t <= R.t);
+  const gaps = rp.gaps.filter(g => g[0] === i && g[1] <= R.t);
+  const gapSum = gaps.reduce((a, g) => a + g[2], 0);
+  $('termInfo').innerHTML =
+    `<tr><td>终端</td><td>term-${String(i).padStart(3,'0')}</td></tr>` +
+    `<tr><td>状态</td><td>${ST_CN[rp.frames.st[base + i]]}</td></tr>` +
+    `<tr><td>关联AP</td><td>AP${ap[0]} (信道${ap[3]})</td></tr>` +
+    `<tr><td>位置</td><td>(${(rp.frames.x[base+i]/10).toFixed(1)}, ${(rp.frames.y[base+i]/10).toFixed(1)})</td></tr>` +
+    `<tr><td>当前丢包</td><td>${rp.quality[i][f]}%</td></tr>` +
+    `<tr><td>累计切换</td><td>${roams.length} 次</td></tr>` +
+    `<tr><td>累计断续</td><td>${(gapSum/1000).toFixed(1)}s (${gaps.length} 段)</td></tr>`;
+}
+
+function rebuildFeed() {
+  const rp = replay();
+  $('feed').innerHTML = '';
+  R.feedPtr = 0;
+  while (R.feedPtr < rp.events.length && rp.events[R.feedPtr].t <= R.t) R.feedPtr++;
+  const lo = Math.max(0, R.feedPtr - 60);
+  for (let k = lo; k < R.feedPtr; k++) $('feed').appendChild(feedItem(rp.events[k]));
+  $('feed').scrollTop = 1e9;
+}
+function feedItem(ev) {
+  const d = document.createElement('div');
+  d.innerHTML = `<span class="tag ${ev.cause}">${CAUSE_CN[ev.cause]}</span>` +
+    `<b>${ev.t.toFixed(1)}s</b> term-${String(ev.term).padStart(3,'0')} AP${ev.frm}→AP${ev.to} ` +
+    `认证${ev.auth_ms.toFixed(0)}ms 断续${(ev.gap_meas_ms/1000).toFixed(2)}s`;
+  d.onclick = () => { R.sel = ev.term; };
+  return d;
+}
+function pumpFeed() {
+  const rp = replay();
+  while (R.feedPtr < rp.events.length && rp.events[R.feedPtr].t <= R.t) {
+    $('feed').appendChild(feedItem(rp.events[R.feedPtr]));
+    R.feedPtr++;
+  }
+  while ($('feed').children.length > 200) $('feed').removeChild($('feed').firstChild);
+  $('feed').scrollTop = 1e9;
+}
+
+let lastTs = 0;
+function loop(ts) {
+  const dt = Math.min(0.1, (ts - lastTs) / 1000); lastTs = ts;
+  if (R.playing) {
+    R.t += dt * R.speed;
+    if (R.t >= dur()) { R.t = 0; rebuildFeed(); }
+    pumpFeed();
+  }
+  $('clock').textContent = R.t.toFixed(1) + 's';
+  $('scrub').value = Math.round(R.t / dur() * 1000);
+  drawFloor(); drawVQ(); updateInfo();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ================= 实验结果 =================
+const E = DATA.experiments;
+
+// 结论
+(function () {
+  const q1 = E.q1_baseline, q2 = E.q2_auth, q4 = E.q4_classify;
+  const full400 = q2.runs.find(r => r.mode === 'full' && r.rtt_ms === 400);
+  const ft400 = q2.runs.find(r => r.mode === 'ft' && r.rtt_ms === 400);
+  const full2 = q2.runs.find(r => r.mode === 'full' && r.rtt_ms === 2);
+  $('conclusion').innerHTML = `<div class="concl">
+    <b>核心结论</b><br>
+    1. 语音断续的主因是<b>每次切换都要向总部认证服务器做完整 802.1X</b>: RTT 400ms 时单次切换中断
+    ~${(full400.roam_gap_meas_ms/1000).toFixed(1)}s, 而 802.11r 快速切换把切换本身压到 ~${ft400.roam_gap_pred_ms.toFixed(0)}ms,
+    且<b>与服务器时延完全无关</b>(全程丢包 ${full400.loss_pct}% → ${ft400.loss_pct}%)。<br>
+    2. 服务器搬近只能缓解完整认证: RTT 2ms 时完整认证丢包 ${full2.loss_pct}%, 仍高于 FT 在 RTT 400ms 时的 ${ft400.loss_pct}%。<br>
+    3. 粘着终端(死撑到 -86dBm 才走)单次断续前平均已在弱信号下硬扛 ~0.7-1s —— 门限/扫描间隔要配合快速切换一起调,
+    只调门限会让完整认证终端越切越糟(见 Q3)。<br>
+    4. 只看控制器日志的自动归因准确率 ${(q4.accuracy*100).toFixed(0)}%: 认证慢 / 终端不走 / 信道干扰三类可区分。<br>
+    5. 推演公式(认证耗时+触发前损伤+恢复)与逐包统计对账: 跨种子 MAE ${q1.cross_seed_validation.mae_ms}ms。
+  </div>`;
+})();
+
+// Q1
+(function () {
+  const q = E.q1_baseline, dz = q.dead_zone, rp = q.roams_per_path, gp = q.gap_per_roam_ms;
+  const cards = [
+    [rp.mean, '每条拣货路径平均切换次数 (p90=' + rp.p90 + ')'],
+    [(gp.mean/1000).toFixed(2) + 's', '单次切换平均断续 (p90=' + (gp.p90/1000).toFixed(2) + 's)'],
+    [dz.dead_pct + '%', '可行走区域死角占比 (' + dz.zones.length + ' 处)'],
+    [q.baseline_summary.loss_pct + '%', '基线全场语音丢包率'],
+    [q.baseline_summary.gaps60, '≥60ms 断续次数 (300s, 100终端)'],
+    [q.cross_seed_validation.mae_ms + 'ms', '推演 vs 逐包统计 跨种子MAE'],
+  ];
+  $('q1').innerHTML = cards.map(c => `<div class="stat"><div class="v">${c[0]}</div><div class="k">${c[1]}</div></div>`).join('');
+})();
+
+// Q2 折线图
+(function () {
+  const c = $('q2chart'), ctx = c.getContext('2d');
+  const runs = E.q2_auth.runs, rtts = E.q2_auth.rtts;
+  const modes = [['full', '完整认证', '#e74c3c'], ['preauth', '预认证', '#f39c12'], ['ft', '快速切换 802.11r', '#2ecc71']];
+  const xmax = Math.log10(500), xmin = Math.log10(1.5);
+  const ymax = Math.max(...runs.map(r => r.loss_pct)) * 1.15;
+  const X = v => 50 + (Math.log10(v) - xmin) / (xmax - xmin) * (c.width - 70);
+  const Y = v => c.height - 30 - v / ymax * (c.height - 50);
+  ctx.fillStyle = '#101216'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.strokeStyle = '#3a3f47'; ctx.fillStyle = '#8b939d'; ctx.font = '11px sans-serif';
+  for (const rt of rtts) { ctx.beginPath(); ctx.moveTo(X(rt), 10); ctx.lineTo(X(rt), c.height - 30); ctx.stroke();
+    ctx.fillText(rt + 'ms', X(rt) - 10, c.height - 15); }
+  for (let v = 0; v <= ymax; v += 5) { ctx.beginPath(); ctx.moveTo(50, Y(v)); ctx.lineTo(c.width - 20, Y(v)); ctx.stroke();
+    ctx.fillText(v + '%', 20, Y(v) + 4); }
+  for (const [mode, name, color] of modes) {
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+    const rs = rtts.map(rt => runs.find(r => r.mode === mode && r.rtt_ms === rt));
+    rs.forEach((r, i) => { const x = X(r.rtt_ms), y = Y(r.loss_pct); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.stroke();
+    rs.forEach(r => { ctx.fillStyle = color; ctx.beginPath();
+      ctx.arc(X(r.rtt_ms), Y(r.loss_pct), 3, 0, 7); ctx.fill(); });
+    ctx.fillStyle = color; ctx.fillText(name, c.width - 200, 20 + modes.findIndex(m => m[0] === mode) * 16);
+  }
+  // 表格: 断续时长
+  let h = '<table class="data"><tr><th>方式</th><th>RTT</th><th>丢包率</th><th>≥60ms断续</th><th>断续总长</th><th>单次切换实测</th></tr>';
+  for (const r of runs) if ([2, 50, 200, 400].includes(r.rtt_ms))
+    h += `<tr><td>${{full:'完整认证',preauth:'预认证',ft:'快速切换'}[r.mode]}</td><td>${r.rtt_ms}ms</td><td>${r.loss_pct}%</td>` +
+         `<td>${r.gaps60}</td><td>${r.gap_time_s}s</td><td>${(r.roam_gap_meas_ms/1000).toFixed(2)}s</td></tr>`;
+  $('q2table').innerHTML = h + '</table>';
+})();
+
+// Q3 热力表
+(function () {
+  const q = E.q3_tuning;
+  let html = '';
+  for (const [mode, label] of [['full', '完整认证终端(质量触发)'], ['ft', '802.11r 终端'], ['full_noq', '老式终端(无质量触发, 门限是唯一扳机)']]) {
+    const runs = q.runs.filter(r => r.mode === mode);
+    const losses = runs.map(r => r.loss_pct);
+    const lo = Math.min(...losses), hi = Math.max(...losses);
+    let h = `<div><h3 style="margin:6px 0">${label}</h3>` +
+      '<table class="data"><tr><th>门限\\扫描</th>' + q.scan_intervals.map(s => `<th>${s}s</th>`).join('') + '</tr>';
+    for (const th of q.thresholds) {
+      h += `<tr><th>${th}dBm</th>`;
+      for (const si of q.scan_intervals) {
+        const r = runs.find(x => x.threshold === th && x.scan_interval === si);
+        const k = (r.loss_pct - lo) / (hi - lo + 1e-9);
+        const bg = `rgba(231,76,60,${0.08 + 0.55 * k})`;
+        const best = r.loss_pct === lo ? 'border:2px solid #2ecc71;' : '';
+        h += `<td style="background:${bg};${best}">${r.loss_pct}%<br><span style="color:#8b939d;font-size:11px">乒乓${r.pingpong} 切${r.n_roams}</span></td>`;
+      }
+      h += '</tr>';
+    }
+    html += h + '</table><p class="note">绿框 = 该组最优</p></div>';
+  }
+  $('q3').innerHTML = html;
+})();
+
+// Q4 混淆矩阵
+(function () {
+  const q = E.q4_classify, CN = {auth_slow: '认证慢', sticky: '终端不走', interference: '信道干扰', normal_roam: '正常切换', unknown: '其他'};
+  let h = `<p class="note">混合场景: 40% 完整认证(RTT150ms) + 30% 粘着终端 + 30% FT, 共 ${q.n_gaps} 段 ≥100ms 断续, 准确率 <b>${(q.accuracy*100).toFixed(1)}%</b>(换种子复核 ${(q.accuracy_seed7*100).toFixed(1)}%)</p>`;
+  h += '<table class="data"><tr><th>真值\\判定</th>' + q.classes.map(c => `<th>${CN[c]}</th>`).join('') + '</tr>';
+  for (const a of q.classes) {
+    h += `<tr><th>${CN[a]} (${q.truth_counts[a] || 0})</th>`;
+    for (const b of q.classes) {
+      const v = q.confusion[a][b];
+      h += `<td style="${a === b && v ? 'background:rgba(46,204,113,0.25)' : v ? 'background:rgba(231,76,60,0.15)' : ''}">${v || ''}</td>`;
+    }
+    h += '</tr>';
+  }
+  $('q4').innerHTML = h + '</table>';
+})();
+</script>
+</body>
+</html>

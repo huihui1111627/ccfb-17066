@@ -1,0 +1,97 @@
+{
+ "summary": {
+  "loss_pct": 20.817,
+  "ext_by_cause": {
+   "quality": {
+    "pre_ms": 137.0,
+    "post_ms": 66.8,
+    "n": 714
+   },
+   "threshold": {
+    "pre_ms": 154.1,
+    "post_ms": 108.6,
+    "n": 304
+   },
+   "forced": {
+    "pre_ms": 472.9,
+    "post_ms": 164.4,
+    "n": 143
+   }
+  },
+  "validation_clean": {
+   "n": 1161,
+   "mae_ms": 266.2,
+   "pred_mean_ms": 608.2,
+   "meas_mean_ms": 872.3
+  },
+  "n_roams": 1161,
+  "roams_per_min": 3.87,
+  "pingpong": 51,
+  "gaps60": 8983,
+  "gap_time_s": 2922.54,
+  "max_gap_ms": 5620.0,
+  "per_path_roams": [
+   1161
+  ],
+  "validation": {
+   "n": 1161,
+   "mae_ms": 266.2,
+   "pred_mean_ms": 608.2,
+   "meas_mean_ms": 872.3
+  }
+ },
+ "confusion": {
+  "auth_slow": {
+   "auth_slow": 671,
+   "sticky": 3,
+   "interference": 0,
+   "normal_roam": 0,
+   "unknown": 2
+  },
+  "sticky": {
+   "auth_slow": 148,
+   "sticky": 2003,
+   "interference": 560,
+   "normal_roam": 105,
+   "unknown": 223
+  },
+  "interference": {
+   "auth_slow": 125,
+   "sticky": 469,
+   "interference": 903,
+   "normal_roam": 117,
+   "unknown": 113
+  },
+  "normal_roam": {
+   "auth_slow": 0,
+   "sticky": 4,
+   "interference": 0,
+   "normal_roam": 215,
+   "unknown": 0
+  },
+  "unknown": {
+   "auth_slow": 4,
+   "sticky": 1,
+   "interference": 12,
+   "normal_roam": 2,
+   "unknown": 3
+  }
+ },
+ "classes": [
+  "auth_slow",
+  "sticky",
+  "interference",
+  "normal_roam",
+  "unknown"
+ ],
+ "accuracy": 0.668,
+ "n_gaps": 5683,
+ "truth_counts": {
+  "auth_slow": 676,
+  "sticky": 3039,
+  "interference": 1727,
+  "normal_roam": 219,
+  "unknown": 22
+ },
+ "accuracy_seed7": 0.692
+}
