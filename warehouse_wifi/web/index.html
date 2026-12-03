@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仓库无线网络漫游仿真</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>仓库无线网络漫游仿真平台</h1>
+  <div id="kpi-bar" class="kpis"><span class="muted">数据加载中…</span></div>
+</header>
+
+<nav id="tabs">
+  <button class="tab active" data-tab="replay">① 平面回放</button>
+  <button class="tab" data-tab="coverage">② 覆盖与死角</button>
+  <button class="tab" data-tab="auth">③ 认证方式对比</button>
+  <button class="tab" data-tab="roam">④ 漫游调参</button>
+  <button class="tab" data-tab="diag">⑤ 日志诊断</button>
+</nav>
+
+<main>
+  <!-- ============ ① 回放 ============ -->
+  <section id="tab-replay" class="tab-panel active">
+    <div class="replay-wrap">
+      <canvas id="map" width="1120" height="720"></canvas>
+      <div id="map-legend" class="legend"></div>
+    </div>
+    <div class="controls">
+      <button id="btn-play">▶ 播放</button>
+      <button id="btn-step-back">⏮ -1s</button>
+      <button id="btn-step-fwd">+1s ⏭</button>
+      <label>速度
+        <select id="sel-speed">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+          <option value="8">8×</option>
+        </select>
+      </label>
+      <label class="grow">时间 <input type="range" id="time-slider" min="0" max="100" value="0">
+        <span id="time-label">0.0 s</span></label>
+      <label>图层
+        <select id="sel-layer">
+          <option value="none">无覆盖层</option>
+          <option value="rssi">RSSI 热力</option>
+          <option value="sinr">SINR 热力</option>
+          <option value="dead">死角标记</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="chk-links" checked> 关联连线</label>
+    </div>
+    <div class="replay-bottom">
+      <div class="panel">
+        <h3>焦点终端语音质量（点击地图上的终端选择）</h3>
+        <canvas id="voice-chart" width="1120" height="210"></canvas>
+      </div>
+      <div class="panel event-panel">
+        <h3>切换事件流（焦点终端）</h3>
+        <div id="event-feed" class="feed"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ② 覆盖 ============ -->
+  <section id="tab-coverage" class="tab-panel">
+    <div class="panel">
+      <h3>覆盖统计</h3>
+      <div id="coverage-stats"></div>
+    </div>
+    <div class="panel">
+      <h3>语音断续（gap）按根因分类 —— 逐包统计</h3>
+      <table id="gap-table" class="data-table">
+        <thead><tr><th>根因</th><th>次数</th><th>平均(ms)</th><th>P50(ms)</th>
+        <th>P95(ms)</th><th>最大(ms)</th><th>累计(s)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <h3>每条拣货路径的切换与断流</h3>
+      <table id="path-table" class="data-table">
+        <thead><tr><th>终端</th><th>路径长度(m)</th><th>切换次数</th><th>总断流(ms)</th>
+        <th>平均断流(ms)</th><th>乒乓次数</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <h3>AP 清单（48 台）</h3>
+      <table id="ap-table" class="data-table">
+        <thead><tr><th>AP</th><th>x(m)</th><th>y(m)</th><th>信道</th><th>功率(dBm)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ ③ 认证 ============ -->
+  <section id="tab-auth" class="tab-panel">
+    <div class="panel">
+      <h3>语音丢包率：认证方式 × 总部 RADIUS 单向延迟</h3>
+      <canvas id="auth-loss-chart" width="1120" height="320"></canvas>
+    </div>
+    <div class="panel">
+      <h3>平均断续时长 (ms) 与 MOS</h3>
+      <canvas id="auth-gap-chart" width="1120" height="320"></canvas>
+    </div>
+    <div class="panel">
+      <h3>明细数据（每次都是完整仿真，含逐包对账）</h3>
+      <table id="auth-table" class="data-table">
+        <thead><tr><th>认证方式</th><th>RADIUS 单向(ms)</th><th>丢包率</th><th>MOS</th>
+        <th>切换次数</th><th>平均断续(ms)</th><th>P95 断续(ms)</th><th>最大断续(ms)</th><th>对账</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ ④ 漫游 ============ -->
+  <section id="tab-roam" class="tab-panel">
+    <div class="panel">
+      <h3>切换门限 × 扫描间隔 —— 乒乓切换次数（普通终端）</h3>
+      <div id="roam-heat-normal" class="heatmap"></div>
+    </div>
+    <div class="panel">
+      <h3>同网格：语音丢包率（普通终端）</h3>
+      <div id="roam-heat-loss" class="heatmap"></div>
+    </div>
+    <div class="panel">
+      <h3>粘终端 vs 普通终端（默认扫描间隔 5s）</h3>
+      <canvas id="sticky-chart" width="1120" height="300"></canvas>
+    </div>
+    <div class="panel">
+      <h3>调参明细</h3>
+      <table id="roam-table" class="data-table">
+        <thead><tr><th>粘终端</th><th>门限(dBm)</th><th>扫描间隔(s)</th><th>切换次数</th>
+        <th>乒乓</th><th>丢包率</th><th>平均断续(ms)</th><th>最大断续(ms)</th><th>MOS</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ ⑤ 诊断 ============ -->
+  <section id="tab-diag" class="tab-panel">
+    <div class="panel">
+      <h3>场景：完整 EAP 认证 + RADIUS 120ms + 粘终端</h3>
+      <div id="diag-scenario"></div>
+    </div>
+    <div class="panel">
+      <h3>仅用控制器日志的根因判断 —— 混淆矩阵（行=仿真真值，列=日志推断）</h3>
+      <div id="confusion-matrix" class="confusion"></div>
+      <div id="diag-accuracy"></div>
+    </div>
+    <div class="panel">
+      <h3>控制器视角摘要（无仿真真值参与）</h3>
+      <pre id="controller-summary"></pre>
+    </div>
+    <div class="panel">
+      <h3>控制器日志样本（前 500 条，共导出 4000 条）</h3>
+      <div class="feed log-feed" id="log-feed"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  仿真引擎：对数距离路径损耗 + 穿货架/墙衰减 + 空间阴影 + OU 快衰落 ·
+  语音 20ms/包逐包统计 · 事件级断流与逐包统计自动对账
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
